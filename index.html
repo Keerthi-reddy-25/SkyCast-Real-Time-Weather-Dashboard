@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkyCast – Advanced Weather Dashboard</title>
+<meta name="description" content="Real-time weather dashboard with forecasts, AI insights, and interactive charts.">
+<meta name="theme-color" content="#3b82f6">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --bg: #e8f0fe;
+  --glass: rgba(255,255,255,0.45);
+  --glass-b: rgba(255,255,255,0.6);
+  --glass-s: 0 8px 32px rgba(31,38,135,0.12);
+  --border: rgba(255,255,255,0.55);
+  --text: #1e293b;
+  --sub: #64748b;
+  --accent: #3b82f6;
+  --accent2: #6366f1;
+  --card: rgba(255,255,255,0.3);
+  --skel1: rgba(255,255,255,0.4);
+  --skel2: rgba(255,255,255,0.75);
+  --font: 'Inter',sans-serif;
+  --head: 'Outfit',sans-serif;
+}
+body.dark{
+  --bg: #0c1527;
+  --glass: rgba(15,23,42,0.65);
+  --glass-b: rgba(15,23,42,0.8);
+  --glass-s: 0 8px 32px rgba(0,0,0,0.5);
+  --border: rgba(255,255,255,0.08);
+  --text: #f1f5f9;
+  --sub: #94a3b8;
+  --accent: #60a5fa;
+  --accent2: #818cf8;
+  --card: rgba(15,23,42,0.4);
+  --skel1: rgba(30,41,59,0.5);
+  --skel2: rgba(51,65,85,0.7);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font);color:var(--text);min-height:100vh;overflow-x:hidden;transition:color .3s}
+
+/* BACKGROUND */
+#bg{position:fixed;inset:0;z-index:-1;transition:background 1.2s ease}
+.bg-sunny{background:linear-gradient(135deg,#fde68a 0%,#fca5a5 30%,#c4b5fd 100%)}
+.bg-cloudy{background:linear-gradient(135deg,#94a3b8 0%,#64748b 50%,#334155 100%)}
+.bg-rainy{background:linear-gradient(135deg,#60a5fa 0%,#3b82f6 40%,#1e3a5f 100%)}
+.bg-snowy{background:linear-gradient(135deg,#e0f2fe 0%,#bae6fd 50%,#7dd3fc 100%)}
+.bg-thunder{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 50%,#4c1d95 100%)}
+.bg-night{background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 60%,#0f172a 100%)}
+body.dark #bg{opacity:.8}
+
+/* LAYOUT */
+.app{display:flex;max-width:1400px;margin:0 auto;padding:20px;gap:22px;min-height:100vh}
+
+/* GLASS */
+.glass{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:24px;box-shadow:var(--glass-s);transition:background .3s,border .3s}
+
+/* SIDEBAR */
+.sidebar{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:20px;padding:24px}
+.logo{display:flex;align-items:center;gap:12px;font-family:var(--head);font-size:1.5rem;font-weight:800;color:var(--accent)}
+.logo i{font-size:1.8rem;filter:drop-shadow(0 2px 6px rgba(59,130,246,.4))}
+
+/* NAVIGATION */
+.nav-list{list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 16px;background:transparent;border-radius:12px;cursor:pointer;font-weight:600;color:var(--text);transition:all .3s}
+.nav-item i{font-size:1.1rem;color:var(--sub);width:20px;text-align:center;transition:color .3s}
+.nav-item:hover{background:rgba(59,130,246,.1)}
+.nav-item.active{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(59,130,246,.3)}
+.nav-item.active i{color:#fff}
+
+/* PAGES */
+.page-view{display:none;animation:fadeIn .4s ease}
+.page-view.active{display:flex;flex-direction:column;gap:20px;height:100%}
+
+/* SETTINGS UI */
+.settings-group{margin-bottom:24px;background:var(--card);padding:20px;border-radius:16px;border:1px solid var(--border)}
+.settings-group h4{font-size:1.1rem;margin-bottom:14px;color:var(--text);display:flex;align-items:center;gap:8px}
+.settings-group h4 i{color:var(--accent)}
+.settings-options{display:flex;flex-direction:column;gap:12px}
+.radio-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.95rem}
+.radio-label input[type="radio"]{accent-color:var(--accent);transform:scale(1.2)}
+.settings-hint{font-size:.8rem;color:var(--sub);margin-top:10px;font-style:italic}
+
+/* SEARCH */
+.search-wrap{position:relative}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 14px;transition:all .3s}
+.search-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+.search-box i{color:var(--sub);font-size:.9rem}
+.search-box input{flex:1;background:transparent;border:none;outline:none;font-size:.95rem;color:var(--text);font-family:var(--font)}
+.search-box input::placeholder{color:var(--sub)}
+#voice-btn{background:none;border:none;color:var(--sub);cursor:pointer;font-size:1rem;transition:color .2s;padding:2px}
+#voice-btn:hover{color:var(--accent)}
+#voice-btn.listening{color:#ef4444;animation:pulse 1s infinite}
+
+.suggestions{position:absolute;top:calc(100% + 8px);left:0;right:0;background:var(--glass-b);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:14px;overflow:hidden;z-index:100;display:none}
+.suggestions.show{display:block}
+.sug-item{padding:11px 16px;cursor:pointer;font-size:.9rem;border-bottom:1px solid var(--border);transition:background .2s}
+.sug-item:last-child{border-bottom:none}
+.sug-item:hover{background:rgba(59,130,246,.1)}
+
+/* LISTS */
+.sb-section h3{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--sub);margin-bottom:10px}
+.sb-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+.sb-item{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--card);border-radius:10px;cursor:pointer;transition:all .2s}
+.sb-item:hover{background:rgba(59,130,246,.12);transform:translateX(3px)}
+.sb-item span{flex:1;font-size:.9rem;font-weight:500}
+.sb-item .del{background:none;border:none;color:var(--sub);cursor:pointer;font-size:.8rem;transition:color .2s}
+.sb-item .del:hover{color:#ef4444}
+.sb-empty{font-size:.85rem;color:var(--sub);text-align:center;padding:8px}
+
+/* THEME TOGGLE */
+.theme-row{display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px solid var(--border);margin-top:auto}
+.theme-row span{font-size:.9rem;color:var(--sub)}
+.sw-wrap{position:relative;width:46px;height:24px;cursor:pointer}
+.sw-wrap input{opacity:0;width:0;height:0;position:absolute}
+.sw-track{position:absolute;inset:0;background:#cbd5e1;border-radius:24px;transition:.3s}
+.sw-thumb{position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.3s;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+input:checked~.sw-track{background:var(--accent)}
+input:checked~.sw-thumb{transform:translateX(22px)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;gap:20px;min-width:0}
+
+/* HERO CARD */
+.hero{display:flex;justify-content:space-between;align-items:center;padding:28px 32px;flex-wrap:wrap;gap:20px}
+.hero-left h1{font-family:var(--head);font-size:2.2rem;font-weight:800;margin-bottom:6px}
+.loc-row{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:1rem}
+.loc-row i{font-size:.9rem}
+#loc-name{font-weight:600;color:var(--text)}
+.icon-btn{background:none;border:none;cursor:pointer;color:var(--sub);font-size:1rem;transition:all .2s;padding:4px}
+.icon-btn:hover{color:var(--accent);transform:scale(1.15)}
+#fav-btn.fav-on{color:#f59e0b}
+
+.hero-right{display:flex;align-items:center;gap:16px}
+#main-icon{font-size:5rem;filter:drop-shadow(0 4px 12px rgba(0,0,0,.2));transition:all .5s}
+.temp-block{text-align:right}
+#main-temp{font-family:var(--head);font-size:4.5rem;font-weight:800;line-height:1}
+#main-cond{font-size:1.1rem;color:var(--sub);margin-top:4px;text-transform:capitalize}
+#main-date{font-size:.85rem;color:var(--sub);margin-top:2px}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+.met-card{padding:20px;display:flex;flex-direction:column;gap:10px}
+.met-head{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;font-weight:600}
+.met-head i{font-size:1rem}
+.met-val{font-family:var(--head);font-size:1.9rem;font-weight:700}
+.met-desc{font-size:.82rem;color:var(--sub)}
+.sun-times{display:flex;flex-direction:column;gap:6px}
+.sun-item{display:flex;align-items:center;gap:8px;font-size:.95rem;font-weight:500}
+.sun-item i{width:16px;text-align:center}
+
+/* BADGE */
+.aqi-badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:.75rem;font-weight:700;margin-top:4px}
+.aqi-good{background:rgba(16,185,129,.2);color:#10b981}
+.aqi-mod{background:rgba(245,158,11,.2);color:#f59e0b}
+.aqi-bad{background:rgba(239,68,68,.2);color:#ef4444}
+
+/* BOTTOM */
+.bottom{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+
+/* INSIGHTS */
+.insights{padding:24px;display:flex;flex-direction:column;gap:16px}
+.sec-title{font-family:var(--head);font-size:1.1rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.sec-title i{color:var(--accent)}
+.ai-box{background:var(--card);border-left:3px solid var(--accent);border-radius:0 12px 12px 0;padding:14px 16px;font-size:.95rem;line-height:1.6;color:var(--text)}
+.recs{display:flex;flex-direction:column;gap:8px}
+.rec{display:flex;align-items:center;gap:10px;background:var(--card);padding:10px 14px;border-radius:12px;font-size:.9rem}
+.rec i{color:var(--accent);width:18px;text-align:center}
+.chart-wrap{position:relative;height:180px}
+
+/* FORECAST */
+.forecast{padding:24px;display:flex;flex-direction:column;gap:12px}
+.fc-list{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding-right:4px}
+.fc-item{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--card);border-radius:14px;transition:background .2s}
+.fc-item:hover{background:rgba(59,130,246,.1)}
+.fc-day{font-weight:600;font-size:.9rem;width:60px}
+.fc-icon{font-size:1.3rem;width:30px;text-align:center}
+.fc-cond{flex:1;font-size:.82rem;color:var(--sub);padding:0 10px}
+.fc-temps{display:flex;gap:10px;font-weight:600;font-size:.92rem}
+.fc-min{color:var(--sub)}
+
+/* HOURLY STRIP */
+.hourly-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.h-item{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--card);padding:10px 14px;border-radius:14px;font-size:.82rem;min-width:60px}
+.h-item i{font-size:1.1rem}
+.h-time{color:var(--sub)}
+.h-temp{font-weight:700}
+
+/* ERROR / LOADING */
+#error-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#ef4444;color:#fff;padding:12px 24px;border-radius:12px;font-size:.9rem;font-weight:600;z-index:999;display:none;animation:fadeIn .3s}
+#loading-overlay{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;display:none}
+.spinner{width:48px;height:48px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+#loading-overlay p{color:#fff;font-weight:600}
+
+/* SKELETON */
+@keyframes shimmer{0%{background-position:-600px 0}100%{background-position:600px 0}}
+.skel{background:linear-gradient(90deg,var(--skel1) 25%,var(--skel2) 50%,var(--skel1) 75%);background-size:600px 100%;animation:shimmer 1.5s infinite;border-radius:8px;color:transparent !important}
+.skel *{visibility:hidden}
+
+/* ANIMATIONS */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes fadeIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.slide-up{animation:slideUp .5s ease forwards}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+
+/* RESPONSIVE */
+@media(max-width:1100px){.bottom{grid-template-columns:1fr}.fc-list{max-height:none}}
+@media(max-width:900px){.app{flex-direction:column}.sidebar{width:100%;flex-direction:row;flex-wrap:wrap;gap:16px}.sb-section{flex:1;min-width:160px}.logo,.theme-row{width:100%}.search-wrap{width:100%}}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(2,1fr)}.hero{flex-direction:column;align-items:flex-start}.hero-right{align-self:flex-end}#main-temp{font-size:3.5rem}#main-icon{font-size:3.5rem}}
+@media(max-width:400px){.metrics{grid-template-columns:1fr}}
+
+/* MOOD INDICATOR */
+.mood-bar{height:6px;border-radius:6px;background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444);margin-top:4px;position:relative}
+.mood-dot{width:12px;height:12px;background:#fff;border:2px solid var(--accent);border-radius:50%;position:absolute;top:50%;transform:translateY(-50%);transition:left .5s ease;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<div id="bg" class="bg-sunny"></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar glass" role="complementary" aria-label="Sidebar navigation">
+    <div class="logo"><i class="fa-solid fa-cloud-bolt"></i> SkyCast</div>
+    
+    <!-- NAVIGATION MENU -->
+    <nav class="main-nav">
+      <ul class="nav-list">
+        <li class="nav-item active" data-page="page-dashboard"><i class="fa-solid fa-house"></i> Dashboard</li>
+        <li class="nav-item" data-page="page-map"><i class="fa-solid fa-map-location-dot"></i> Interactive Map</li>
+        <li class="nav-item" data-page="page-settings"><i class="fa-solid fa-gear"></i> Settings</li>
+      </ul>
+    </nav>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input id="search-input" type="text" placeholder="Search city..." autocomplete="off" aria-label="Search city">
+        <button id="voice-btn" aria-label="Voice search" title="Voice search"><i class="fa-solid fa-microphone"></i></button>
+      </div>
+      <div id="suggestions" class="suggestions" role="listbox"></div>
+    </div>
+
+    <div class="sb-section">
+      <h3><i class="fa-solid fa-clock-rotate-left"></i> Recent</h3>
+      <ul id="recent-list" class="sb-list"></ul>
+    </div>
+
+    <div class="sb-section">
+      <h3><i class="fa-solid fa-star"></i> Favorites</h3>
+      <ul id="fav-list" class="sb-list"></ul>
+    </div>
+
+    <div class="theme-row">
+      <span>Dark Mode</span>
+      <label class="sw-wrap" aria-label="Toggle dark mode">
+        <input type="checkbox" id="theme-chk">
+        <span class="sw-track"></span>
+        <span class="sw-thumb"></span>
+      </label>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" role="main">
+    
+    <!-- DASHBOARD PAGE -->
+    <section id="page-dashboard" class="page-view active">
+      <!-- HERO -->
+      <div class="hero glass slide-up" aria-label="Current weather">
+        <div class="hero-left">
+          <h1 id="greeting">Good Morning!</h1>
+          <div class="loc-row">
+            <i class="fa-solid fa-location-dot"></i>
+            <span id="loc-name">Loading...</span>
+            <button id="fav-btn" class="icon-btn" aria-label="Add to favorites" title="Favorite"><i class="fa-regular fa-star"></i></button>
+            <button id="locate-btn" class="icon-btn" aria-label="Detect my location" title="Detect location"><i class="fa-solid fa-location-crosshairs"></i></button>
+          </div>
+        </div>
+        <div class="hero-right">
+          <i id="main-icon" class="fa-solid fa-cloud" aria-hidden="true"></i>
+          <div class="temp-block">
+            <div id="main-temp" class="skel">--°</div>
+            <div id="main-cond" class="skel">Loading...</div>
+            <div id="main-date"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOURLY STRIP -->
+      <div id="hourly-strip" class="hourly-strip" aria-label="Hourly forecast"></div>
+
+      <!-- METRICS -->
+      <div class="metrics" aria-label="Weather metrics">
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-temperature-half"></i> Feels Like</div>
+          <div id="m-feels" class="met-val skel">--°</div>
+          <div id="m-feels-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-droplet"></i> Humidity</div>
+          <div id="m-hum" class="met-val skel">--%</div>
+          <div id="m-hum-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-wind"></i> Wind</div>
+          <div id="m-wind" class="met-val skel">--</div>
+          <div id="m-wind-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-sun"></i> UV Index</div>
+          <div id="m-uv" class="met-val skel">--</div>
+          <div id="m-uv-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-leaf"></i> Air Quality</div>
+          <div id="m-aqi" class="met-val skel">--</div>
+          <div id="m-aqi-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-regular fa-sun"></i> Sun Cycle</div>
+          <div class="sun-times">
+            <div class="sun-item"><i class="fa-solid fa-sun" style="color:#f59e0b"></i><span id="m-rise" class="skel">--:--</span></div>
+            <div class="sun-item"><i class="fa-solid fa-moon" style="color:#818cf8"></i><span id="m-set" class="skel">--:--</span></div>
+          </div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-gauge"></i> Pressure</div>
+          <div id="m-pres" class="met-val skel">--</div>
+          <div id="m-pres-d" class="met-desc skel">--</div>
+        </div>
+        <div class="met-card glass">
+          <div class="met-head"><i class="fa-solid fa-eye"></i> Visibility</div>
+          <div id="m-vis" class="met-val skel">--</div>
+          <div id="m-vis-d" class="met-desc skel">--</div>
+        </div>
+      </div>
+
+      <!-- BOTTOM -->
+      <div class="bottom">
+        <!-- INSIGHTS + CHART -->
+        <div class="insights glass">
+          <div class="sec-title"><i class="fa-solid fa-brain"></i> AI Insights & 24h Trend</div>
+          <div id="ai-summary" class="ai-box">Generating insights...</div>
+          <div class="recs">
+            <div class="rec"><i class="fa-solid fa-shirt"></i><span id="rec-clothing">--</span></div>
+            <div class="rec"><i class="fa-solid fa-person-running"></i><span id="rec-activity">--</span></div>
+            <div class="rec"><i class="fa-solid fa-face-smile"></i><span id="rec-mood">--</span></div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="temp-chart" aria-label="Temperature trend chart"></canvas>
+          </div>
+        </div>
+
+        <!-- 7-DAY FORECAST -->
+        <div class="forecast glass">
+          <div class="sec-title"><i class="fa-solid fa-calendar-week"></i> 7-Day Forecast</div>
+          <div id="fc-list" class="fc-list" aria-label="7 day forecast">
+            <div class="fc-item skel" style="height:44px"></div>
+            <div class="fc-item skel" style="height:44px"></div>
+            <div class="fc-item skel" style="height:44px"></div>
+            <div class="fc-item skel" style="height:44px"></div>
+            <div class="fc-item skel" style="height:44px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP PAGE -->
+    <section id="page-map" class="page-view hidden">
+      <div class="glass" style="height:100%; display:flex; flex-direction:column; padding:20px;">
+        <div class="sec-title" style="margin-bottom:20px;"><i class="fa-solid fa-earth-americas"></i> Interactive Weather Radar</div>
+        <div style="flex:1; border-radius:16px; overflow:hidden; border:1px solid var(--border); position:relative;">
+          <iframe id="weather-map" width="100%" height="100%" src="about:blank" frameborder="0" style="position:absolute; inset:0;"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS PAGE -->
+    <section id="page-settings" class="page-view hidden">
+      <div class="glass" style="padding:32px;">
+        <div class="sec-title" style="margin-bottom:24px; font-size:1.5rem;"><i class="fa-solid fa-sliders"></i> Application Settings</div>
+        
+        <div class="settings-group">
+          <h4><i class="fa-solid fa-temperature-half"></i> Temperature Unit</h4>
+          <div class="settings-options">
+            <label class="radio-label">
+              <input type="radio" name="temp-unit" value="celsius" checked> Celsius (°C)
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="temp-unit" value="fahrenheit"> Fahrenheit (°F)
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h4><i class="fa-solid fa-wind"></i> Wind Speed Unit</h4>
+          <div class="settings-options">
+            <label class="radio-label">
+              <input type="radio" name="wind-unit" value="kmh" checked> km/h
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="wind-unit" value="mph"> mph
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h4><i class="fa-solid fa-image"></i> Background Style</h4>
+          <div class="settings-options">
+            <label class="radio-label">
+              <input type="radio" name="bg-style" value="gradient"> Dynamic Gradients
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="bg-style" value="image" checked> Photographic Images
+            </label>
+          </div>
+          <p class="settings-hint">Images require an internet connection and will download from Unsplash.</p>
+        </div>
+        
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- OVERLAYS -->
+<div id="error-toast" role="alert" aria-live="assertive"></div>
+<div id="loading-overlay" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <p>Fetching weather...</p>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
